@@ -80,12 +80,37 @@ specific energy in the potential plus the other bodies' softened field.
 Several candidates in one step are removed farthest first, re-testing the rest
 after each removal.
 
+Hard binaries
+-------------
+
+Optionally (``hard_binary_dispersion``), the integration stops once a pair of
+bodies -- assumed to be a massive black hole binary -- becomes *hard*: it is
+bound (Keplerian two-body energy, as in :mod:`asmodean.analysis`) with
+semimajor axis
+
+.. code-block:: text
+
+   a <= a_h = G mu / (4 sigma^2),   mu = m_1 m_2 / (m_1 + m_2),
+
+where ``sigma`` is the 1D velocity dispersion of the background (Merritt 2013,
+*Dynamics and Evolution of Galactic Nuclei*, ch. 8;
+:func:`~asmodean.hard_binary_semimajor_axis`). ``sigma`` is either a fixed
+velocity or, with ``hard_binary_dispersion="friction"``, the
+dynamical-friction profile's dispersion at the pair's centre-of-mass distance
+from the potential centre. Every active pair is tested after every accepted
+step (so the stop is resolved to one step) and at the start, so a binary that
+is already hard stops the integration at once. If several pairs qualify, the
+one with the smallest ``a / a_h`` is reported, as a ``"hard_binary"`` event
+(``result.hard_binary``) holding the pair, its total mass, centre-of-mass
+state, semimajor axis and eccentricity (both Keplerian).
+
 Stopping
 --------
 
 The integration stops at the first of: the time limit; every body merged into
 one (``"all_merged"``); at most one body left after an ejection
-(``"bodies_ejected"``); the step limit (``"step_limit"``); or a non-finite
+(``"bodies_ejected"``); a binary becoming hard, if requested
+(``"hard_binary"``); the step limit (``"step_limit"``); or a non-finite
 state or step-size underflow (``"integration_error"``). A single body alone
 from the start runs to the time limit.
 
@@ -104,14 +129,28 @@ with tabulated profiles ``rho(r)`` and ``sigma(r)`` about the potential centre
 (log-log interpolation, held at the end values outside the table), built from
 the potential (Gauss's theorem + isotropic Jeans equation), from simulation
 particles, or constant. The Coulomb logarithm is constant or
-``0.5 ln(1 + Lambda^2)`` with ``Lambda = r (v^2 + sigma^2) / (G M)``.
+``0.5 ln(1 + Lambda^2)`` with ``Lambda = b_max (v^2 + sigma^2) / (G M)``, where
+``b_max = r`` (or the pair separation in ``"pair"`` mode).
 
 With ``mode="system"`` (default) the bodies are treated as one object: the
 drag on their combined mass, moving with their centre-of-mass velocity at
 their centre of mass, is distributed among them in proportion to their masses.
 Every body feels the same deceleration, which slows the group without
 disturbing its internal orbits. With ``mode="individual"`` each body feels the
-drag of its own mass and velocity.
+drag of its own mass and velocity. With ``mode="pair"`` the drag acts on the
+relative orbit of every pair ``(i, j)``:
+
+.. code-block:: text
+
+   a_rel = a_df(M = m_i + m_j, v = v_j - v_i; rho, sigma at the pair's CoM),
+   a_j += (m_i / M) a_rel,   a_i -= (m_j / M) a_rel,
+
+so the two drag forces are equal and opposite. The relative motion decays at
+exactly ``a_rel`` while the pair's centre of mass is unaffected, and the
+friction power is ``mu a_rel . v`` with ``mu`` the reduced mass. This is the
+mode for two extended objects (e.g. haloes) sinking into each other whose
+centre of mass is at rest in the background. With more than two bodies every
+pair is dragged independently.
 
 At low speed the drag is linear, ``a = -k v`` with ``k ~ G^2 M rho /
 sigma^3``. A background that is dense and cold where the bodies are (e.g. the

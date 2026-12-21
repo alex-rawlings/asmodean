@@ -23,13 +23,18 @@ The pipeline is:
    5(4)) integrator, using Gadget's spline softening between bodies (Plummer-equivalent
    epsilon, kernel `h = 2.8 epsilon`, pairwise `max(h_i, h_j)`) and optional
    Chandrasekhar dynamical friction. The friction is distributed among the
-   bodies in proportion to their masses by default.
+   bodies in proportion to their masses by default (slowing their centre of
+   mass); it can instead act on each body alone, or on each pair's relative
+   orbit (`"pair"`: equal and opposite drag, so the pair sinks together while
+   its centre of mass is unaffected).
    * Bodies closer than a collision distance **merge** (momentum-conserving;
      contact located by bisection).
    * **Ejected** bodies (escaped beyond an ejection radius) are removed and no
      longer integrated.
    * The run **stops** at a maximum number of periods, when every body has
-     merged into one, or when at most one body is left after ejections.
+     merged into one, when at most one body is left after ejections, or
+     (optionally) when a black hole binary becomes **hard**,
+     `a <= G mu / (4 sigma^2)`.
 4. **Save** the trajectories, events (mergers, ejections) and energy
    bookkeeping, and **analyse** them: final binaries and their orbital elements,
    outcome classification (merger / flyby / exchange / ionisation) and figures.
@@ -43,6 +48,8 @@ Usage, the physics and the API reference are in [`docs/`](docs/) (rendered to th
 python scripts/make_system.py scripts/example_config.toml -o setup.npz   # construct
 python scripts/run_scattering.py setup.npz -o result.npz                 # integrate + save
 python scripts/analyse.py result.npz --figdir figures                    # analyse
+# SMBH binary eccentricity at hardening vs deflection angle, from a snapshot:
+python scripts/impact_parameter_survey.py snap.hdf5 -o survey --potential-from stars
 ```
 
 or from python:
@@ -123,6 +130,8 @@ pull request and push to `main`.
 - Hernquist & Ostriker 1992, ApJ 386, 375; Miyamoto & Nagai 1975, PASJ 27, 533
   (the lanfear potentials).
 - Hernquist 1990, ApJ 356, 359 (Hernquist model, used in the tests).
+- Merritt 2013, *Dynamics and Evolution of Galactic Nuclei*, ch. 8 (hard-binary
+  semimajor axis).
 
 [![Ruff PR Check](https://github.com/alex-rawlings/asmodean/actions/workflows/ruff.yml/badge.svg)](https://github.com/alex-rawlings/asmodean/actions/workflows/ruff.yml)
 [![Tests](https://github.com/alex-rawlings/asmodean/actions/workflows/tests.yml/badge.svg)](https://github.com/alex-rawlings/asmodean/actions/workflows/tests.yml)

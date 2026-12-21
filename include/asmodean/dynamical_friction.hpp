@@ -21,11 +21,20 @@
 //   Every body therefore feels the same deceleration a_df, which slows the
 //   centre of mass without changing the internal (relative) motion.
 // * kIndividual: each body feels the drag of its own mass and velocity.
+// * kPair: the drag acts on the relative orbit of every pair of bodies. For a
+//   pair (i, j) with total mass M = m_i + m_j, relative velocity
+//   v = v_j - v_i and separation d = |x_j - x_i|, the relative deceleration
+//   a_rel = a_df(M, v) is evaluated with rho and sigma at the pair's centre of
+//   mass. It is split between the two bodies in proportion to the other's
+//   mass, a_j += (m_i / M) a_rel and a_i -= (m_j / M) a_rel, so the two drag
+//   forces are equal and opposite: the pair's centre of mass is unaffected,
+//   while the relative motion decays at exactly a_rel. The friction power is
+//   mu a_rel . v, with mu = m_i m_j / M the reduced mass.
 //
 // The Coulomb logarithm is either a constant, or computed as
 // lnL = 0.5 ln(1 + Lambda^2) with Lambda = b_max (v^2 + sigma^2) / (G M) and
 // b_max = r (Binney & Tremaine 2008, eq. 8.1b with a typical encounter speed
-// sqrt(v^2 + sigma^2)).
+// sqrt(v^2 + sigma^2)); in kPair mode b_max is the pair's separation d.
 //
 // Units follow the rest of the core: G = 1 (the potential's HO units).
 
@@ -38,7 +47,7 @@
 
 namespace asmodean {
 
-enum class FrictionMode : int { kSystem = 0, kIndividual = 1 };
+enum class FrictionMode : int { kSystem = 0, kIndividual = 1, kPair = 2 };
 
 // Velocity-dependent bracket erf(X) - 2X/sqrt(pi) exp(-X^2) of the Chandrasekhar
 // formula. For small X the two terms cancel catastrophically, so the leading
@@ -81,6 +90,8 @@ public:
                 throw std::invalid_argument(
                     "friction radius must be strictly increasing");
         }
+        if (static_cast<int>(mode) < 0 || static_cast<int>(mode) > 2)
+            throw std::invalid_argument("unknown friction mode");
         if (!variable_coulomb_logarithm && !(coulomb_logarithm >= 0.0))
             throw std::invalid_argument("Coulomb logarithm must be non-negative");
         log_r_.resize(n);
@@ -118,14 +129,21 @@ public:
 
     // Chandrasekhar deceleration of a mass `mass` at `pos` moving at `vel`.
     Vec3 acceleration(double mass, const Vec3& pos, const Vec3& vel) const {
+        const double r = norm(pos);
+        return deceleration(mass, r, r, vel);
+    }
+
+    // Chandrasekhar deceleration of a mass `mass` moving at `vel`, with the
+    // background profiles evaluated at distance `r` from the centre and the
+    // (variable) Coulomb logarithm's maximum impact parameter `b_max`.
+    Vec3 deceleration(double mass, double r, double b_max, const Vec3& vel) const {
         if (!enabled_ || !(mass > 0.0)) return {0.0, 0.0, 0.0};
         const double v = norm(vel);
         if (!(v > 0.0)) return {0.0, 0.0, 0.0};
-        const double r = norm(pos);
         const double rho = density(r);
         const double sigma = dispersion(r);
         const double X = v / (std::sqrt(2.0) * sigma);
-        const double lnL = coulomb_logarithm(mass, r, v, sigma);
+        const double lnL = coulomb_logarithm(mass, b_max, v, sigma);
         // For small X the bracket ~ X^3, so bracket / v^3 stays finite.
         const double fac =
             -4.0 * M_PI * mass * rho * lnL * chandrasekhar_bracket(X) / (v * v * v);
