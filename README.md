@@ -23,7 +23,10 @@ The pipeline is:
    5(4)) integrator, using Gadget's spline softening between bodies (Plummer-equivalent
    epsilon, kernel `h = 2.8 epsilon`, pairwise `max(h_i, h_j)`) and optional
    Chandrasekhar dynamical friction. The friction is distributed among the
-   bodies in proportion to their masses by default.
+   bodies in proportion to their masses by default (slowing their centre of
+   mass); it can instead act on each body alone, or on each pair's relative
+   orbit (`"pair"`: equal and opposite drag, so the pair sinks together while
+   its centre of mass is unaffected).
    * Bodies closer than a collision distance **merge** (momentum-conserving;
      contact located by bisection).
    * **Ejected** bodies (escaped beyond an ejection radius) are removed and no

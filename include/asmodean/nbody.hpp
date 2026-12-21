@@ -111,6 +111,31 @@ inline double compute_accelerations(const ExternalPotential& pot,
         for (std::size_t k = 0; k < n; ++k)
             for (int c = 0; c < 3; ++c) acc[3 * k + c] += a[c];
         power = m_tot * dot(a, v_com);
+    } else if (friction.mode() == FrictionMode::kPair) {
+        // Drag on each pair's relative orbit, split so the forces are equal and
+        // opposite (the pair's centre of mass is unaffected).
+        for (std::size_t i = 0; i < n; ++i) {
+            const double* xi = s + 6 * i;
+            const double mi = bodies.mass[i];
+            for (std::size_t j = i + 1; j < n; ++j) {
+                const double* xj = s + 6 * j;
+                const double mj = bodies.mass[j];
+                const double m_pair = mi + mj;
+                Vec3 x_com, dx, dv;
+                for (int c = 0; c < 3; ++c) {
+                    x_com[c] = (mi * xi[c] + mj * xj[c]) / m_pair;
+                    dx[c] = xj[c] - xi[c];
+                    dv[c] = xj[3 + c] - xi[3 + c];
+                }
+                const Vec3 a_rel =
+                    friction.deceleration(m_pair, norm(x_com), norm(dx), dv);
+                for (int c = 0; c < 3; ++c) {
+                    acc[3 * i + c] -= (mj / m_pair) * a_rel[c];
+                    acc[3 * j + c] += (mi / m_pair) * a_rel[c];
+                }
+                power += (mi * mj / m_pair) * dot(a_rel, dv);
+            }
+        }
     } else {
         for (std::size_t k = 0; k < n; ++k) {
             const double* x = s + 6 * k;

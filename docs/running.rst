@@ -110,7 +110,7 @@ are:
    * ``"none"`` -- no background potential.
 
 ``[friction]``
-   ``enabled``, ``mode`` (``"system"`` or ``"individual"``),
+   ``enabled``, ``mode`` (``"system"``, ``"individual"`` or ``"pair"``),
    ``coulomb_logarithm`` (a number or ``"variable"``) and the profile
    ``source``: ``"potential"`` (``r_min``, ``r_max``, ``n_bins``,
    ``central_mass`` -- a mass or ``"bodies"``), ``"particles"`` (binned from

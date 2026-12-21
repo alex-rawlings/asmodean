@@ -440,6 +440,16 @@ def _check_friction_stiffness(system, units, friction_core, period) -> None:
     if friction_core.mode == 0:  # system: one drag on the centre of mass
         m_tot = float(np.sum(masses))
         targets = [(m_tot, np.sum(masses[:, None] * states[:, :3], axis=0) / m_tot)]
+    elif friction_core.mode == 2:  # pair: one drag per pair, at its centre of mass
+        targets = [
+            (
+                float(masses[i] + masses[j]),
+                (masses[i] * states[i, :3] + masses[j] * states[j, :3])
+                / (masses[i] + masses[j]),
+            )
+            for i in range(len(masses))
+            for j in range(i + 1, len(masses))
+        ]
     else:
         targets = [(float(m), x[:3]) for m, x in zip(masses, states)]
     rate = 0.0

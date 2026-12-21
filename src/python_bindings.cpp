@@ -314,8 +314,9 @@ PYBIND11_MODULE(_core, m) {
         .def(py::init([](CArray radius, CArray density, CArray dispersion,
                          double coulomb_logarithm, bool variable_coulomb_logarithm,
                          int mode) {
-                 if (mode != 0 && mode != 1)
-                     throw std::runtime_error("mode must be 0 (system) or 1 (individual)");
+                 if (mode < 0 || mode > 2)
+                     throw std::runtime_error(
+                         "mode must be 0 (system), 1 (individual) or 2 (pair)");
                  return DynamicalFriction(
                      to_vector(radius), to_vector(density), to_vector(dispersion),
                      coulomb_logarithm, variable_coulomb_logarithm,
@@ -326,7 +327,7 @@ PYBIND11_MODULE(_core, m) {
              py::arg("mode"),
              "Chandrasekhar friction from tabulated density/dispersion profiles "
              "(internal units). mode: 0 system (shared in proportion to mass), "
-             "1 individual.")
+             "1 individual, 2 pair (drag on each pair's relative orbit).")
         .def_property_readonly("enabled", &DynamicalFriction::enabled)
         .def_property_readonly("mode",
                                [](const DynamicalFriction& f) {

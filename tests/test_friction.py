@@ -1,4 +1,4 @@
-"""Chandrasekhar dynamical friction: the formula, its two modes, the energy
+"""Chandrasekhar dynamical friction: the formula, its three modes, the energy
 budget, and the background profiles."""
 
 import os
@@ -115,6 +115,67 @@ def test_individual_mode():
         np.testing.assert_allclose(
             drag[k], chandrasekhar(masses[k], 0.5, 1.0, 3.0, states[k, 3:]), rtol=1e-12
         )
+
+
+def test_pair_mode_drags_relative_orbit():
+    """'pair' mode: the drag of the total mass at the relative velocity, split
+    so the two forces are equal and opposite."""
+    system = binary_moving([2.0, 0.0, 0.0])
+    df = am.DynamicalFriction.constant(0.5, 1.0, mode="pair")
+    masses, states, soft = system.to_internal(G1)
+    pot = am.ExternalPotential.none(G1).core
+    drag = _core.accelerations(pot, masses, states, soft, df.to_core(G1)) - (
+        _core.accelerations(pot, masses, states, soft, _core.DynamicalFriction())
+    )
+    m_tot = float(np.sum(masses))
+    a_rel = chandrasekhar(m_tot, 0.5, 1.0, 3.0, states[1, 3:] - states[0, 3:])
+    np.testing.assert_allclose(drag[1] - drag[0], a_rel, rtol=1e-12)
+    np.testing.assert_allclose(drag[1], masses[0] / m_tot * a_rel, rtol=1e-12)
+    # Equal and opposite forces: no net force on the centre of mass.
+    np.testing.assert_allclose(
+        masses[0] * drag[0] + masses[1] * drag[1], 0.0, atol=1e-14
+    )
+
+
+def test_pair_mode_variable_coulomb_logarithm_uses_separation():
+    """In 'pair' mode the variable Coulomb logarithm's b_max is the separation."""
+    system = am.BodySystem(G=1.0)
+    system.add_body(0.3, [5.0, 0.0, 0.0], [0.0, -0.2, 0.0])
+    system.add_body(0.1, [5.5, 0.0, 0.0], [0.0, 0.6, 0.0])
+    df = am.DynamicalFriction.constant(1.0, 1.0, coulomb_logarithm="variable", mode="pair")
+    masses, states, soft = system.to_internal(G1)
+    pot = am.ExternalPotential.none(G1).core
+    drag = _core.accelerations(pot, masses, states, soft, df.to_core(G1)) - (
+        _core.accelerations(pot, masses, states, soft, _core.DynamicalFriction())
+    )
+    dv = states[1, 3:] - states[0, 3:]
+    lam = 0.5 * (np.dot(dv, dv) + 1.0) / 0.4
+    lnl = 0.5 * np.log1p(lam**2)
+    np.testing.assert_allclose(
+        drag[1] - drag[0], chandrasekhar(0.4, 1.0, 1.0, lnl, dv), rtol=1e-12
+    )
+
+
+def test_pair_mode_shrinks_binary_at_fixed_centre_of_mass():
+    """Friction in 'pair' mode shrinks the orbit and leaves the CoM moving freely.
+
+    Kept to 10 periods: with v > sigma the drag is strongest at apocentre and
+    drives the eccentricity towards 1 (e ~ 0.9 by then), after which the
+    unsoftened pair soon collides. The close pericentres amplify the relative
+    energy error (KE_peri / |E_0|), hence the looser bound.
+    """
+    system = binary_moving([2.0, 0.0, 0.0])
+    df = am.DynamicalFriction.constant(0.5, 1.0, mode="pair")
+    res = am.integrate(system, friction=df, n_periods=10, period="binary", n_samples=11)
+    assert res.stop_reason == "time_limit"
+    x_com, v_com = res.centre_of_mass()
+    np.testing.assert_allclose(v_com[-1], [2.0, 0.0, 0.0], atol=1e-9)
+    np.testing.assert_allclose(x_com[-1, 0], 2.0 * res.times[-1], rtol=1e-9)
+    el = am.pair_elements(res, "A", "B")
+    assert el[-1].semimajor_axis < 0.5 * 0.1
+    assert el[-1].eccentricity > 0.4
+    assert res.friction_work[-1] < 0
+    assert np.max(np.abs(res.energy_error())) < 1e-6
 
 
 def test_system_mode_leaves_binary_intact():

@@ -129,14 +129,28 @@ with tabulated profiles ``rho(r)`` and ``sigma(r)`` about the potential centre
 (log-log interpolation, held at the end values outside the table), built from
 the potential (Gauss's theorem + isotropic Jeans equation), from simulation
 particles, or constant. The Coulomb logarithm is constant or
-``0.5 ln(1 + Lambda^2)`` with ``Lambda = r (v^2 + sigma^2) / (G M)``.
+``0.5 ln(1 + Lambda^2)`` with ``Lambda = b_max (v^2 + sigma^2) / (G M)``, where
+``b_max = r`` (or the pair separation in ``"pair"`` mode).
 
 With ``mode="system"`` (default) the bodies are treated as one object: the
 drag on their combined mass, moving with their centre-of-mass velocity at
 their centre of mass, is distributed among them in proportion to their masses.
 Every body feels the same deceleration, which slows the group without
 disturbing its internal orbits. With ``mode="individual"`` each body feels the
-drag of its own mass and velocity.
+drag of its own mass and velocity. With ``mode="pair"`` the drag acts on the
+relative orbit of every pair ``(i, j)``:
+
+.. code-block:: text
+
+   a_rel = a_df(M = m_i + m_j, v = v_j - v_i; rho, sigma at the pair's CoM),
+   a_j += (m_i / M) a_rel,   a_i -= (m_j / M) a_rel,
+
+so the two drag forces are equal and opposite. The relative motion decays at
+exactly ``a_rel`` while the pair's centre of mass is unaffected, and the
+friction power is ``mu a_rel . v`` with ``mu`` the reduced mass. This is the
+mode for two extended objects (e.g. haloes) sinking into each other whose
+centre of mass is at rest in the background. With more than two bodies every
+pair is dragged independently.
 
 At low speed the drag is linear, ``a = -k v`` with ``k ~ G^2 M rho /
 sigma^3``. A background that is dense and cold where the bodies are (e.g. the

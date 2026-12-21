@@ -530,9 +530,10 @@ def parse_args():
     g = ap.add_argument_group("dynamical friction and hardening")
     g.add_argument(
         "--friction-mode",
-        choices=["individual", "system"],
+        choices=["individual", "system", "pair"],
         default="individual",
-        help="'individual' drags each black hole, so the pair can sink and bind",
+        help="'individual' drags each black hole, so the pair can sink and bind; "
+        "'pair' drags their relative orbit, leaving the centre of mass unaffected",
     )
     g.add_argument(
         "--coulomb-logarithm",
