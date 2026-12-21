@@ -142,7 +142,9 @@ def test_pair_mode_variable_coulomb_logarithm_uses_separation():
     system = am.BodySystem(G=1.0)
     system.add_body(0.3, [5.0, 0.0, 0.0], [0.0, -0.2, 0.0])
     system.add_body(0.1, [5.5, 0.0, 0.0], [0.0, 0.6, 0.0])
-    df = am.DynamicalFriction.constant(1.0, 1.0, coulomb_logarithm="variable", mode="pair")
+    df = am.DynamicalFriction.constant(
+        1.0, 1.0, coulomb_logarithm="variable", mode="pair"
+    )
     masses, states, soft = system.to_internal(G1)
     pot = am.ExternalPotential.none(G1).core
     drag = _core.accelerations(pot, masses, states, soft, df.to_core(G1)) - (
